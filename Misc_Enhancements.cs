@@ -99,9 +99,6 @@ namespace p5r.enhance.cbt.reloaded
         public delegate nint PlayerEscapeDelegate(nint a1, nint a2);
         static private IHook<PlayerEscapeDelegate> _hookPlayerEscape;
 
-        public delegate void RearrangeBattleOrderDelegate(Package_combat* a2);
-        static private IHook<RearrangeBattleOrderDelegate> _hookRearrangeBattleOrder;
-
         public delegate int GetJyokyoHelpMessageNoDelegate(nint a1, short skillID, nint a3, ushort a4);
         static private IHook<GetJyokyoHelpMessageNoDelegate> _hookGetJyokyoHelpMessageNo;
 
@@ -177,8 +174,6 @@ namespace p5r.enhance.cbt.reloaded
 
         private static nint EnemyAnalyzeIDsAddress = 0;
         private nint fontSelectStringAddr = 0;
-
-        private static Package_combat* _packageCombat = null;
 
         // dead player takes a turn bugfix
         static readonly ConcurrentDictionary<nint, byte> _skipFlagged = new();
@@ -453,12 +448,6 @@ namespace p5r.enhance.cbt.reloaded
             SigScan("48 89 5C 24 ?? 57 48 83 EC 20 0F B7 05 ?? ?? ?? ?? 4C 8D 0D ?? ?? ?? ??", "joker_combatvoice_saypersonaname_Sig", address =>
             {
                 _hookJokerVoiceSayPersonaName = _hooks.CreateHook<JokerVoiceSayPersonaNameDelegate>(JokerVoiceSayPersonaName, address).Activate();
-            });
-
-            // v1.0.0 = 0x140934e40
-            SigScan("48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 48 89 4C 24 ?? 55 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC A0 00 00 00 45 33 E4", "Rearrange Battle Order", address =>
-            {
-                _hookRearrangeBattleOrder = _hooks.CreateHook<RearrangeBattleOrderDelegate>(RearrangeBattleOrder, address).Activate();
             });
 
             // v1.0.0 = 0x140de801d
@@ -2104,7 +2093,7 @@ namespace p5r.enhance.cbt.reloaded
                 int toggleFlag = flowApi.GetIntArg(1);
                 bool onOff = flowApi.GetIntArg(2) > 0;
 
-                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(_packageCombat, 2, (ushort)unitID);
+                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(GetPackageFromScriptContext(), 2, (ushort)unitID);
 
                 foreach (nint datUnitPtr in datUnits)
                 {
@@ -2126,7 +2115,7 @@ namespace p5r.enhance.cbt.reloaded
                 int unitID = flowApi.GetIntArg(0);
                 int toggleFlag = flowApi.GetIntArg(1);
 
-                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(_packageCombat, 2, (ushort)unitID);
+                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(GetPackageFromScriptContext(), 2, (ushort)unitID);
 
                 if (datUnits.Count == 0)
                 {
@@ -2157,7 +2146,7 @@ namespace p5r.enhance.cbt.reloaded
                 int statusFlag = flowApi.GetIntArg(1);
                 bool onOff = flowApi.GetIntArg(2) > 0;
 
-                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(_packageCombat, 2, (ushort)unitID);
+                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(GetPackageFromScriptContext(), 2, (ushort)unitID);
 
                 if (datUnits.Count == 0)
                 {
@@ -2183,7 +2172,7 @@ namespace p5r.enhance.cbt.reloaded
                 
                 int unitID = flowApi.GetIntArg(0);
                 int statusFlag = flowApi.GetIntArg(1);
-                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(_packageCombat, 2, (ushort)unitID);
+                List<nint> datUnits = GetDatUnitOfTypeAndIDFromPackage(GetPackageFromScriptContext(), 2, (ushort)unitID);
 
                 if (datUnits.Count == 0)
                 {
@@ -2456,13 +2445,20 @@ namespace p5r.enhance.cbt.reloaded
         {
             LogDebugFunc($"checkHasEnemyDDSBossName called; a1 is 0x{(nint)a1:X8}");
 
-            List<nint> datUnits = GetDatUnitsOfTypeFromPackage(_packageCombat, 2);
-
+            // a1 is the analyze screen's btlEnemyAnalyzeData: int count at +0x08, datUnit* units[5] at +0x10.
+            // The original function loads one boss-name DDS per entry of exactly this list, so read the IDs
+            // from it rather than from the battle package (same layout in v1.0.1 and v1.0.4).
             short[] enemyIDs = new short[5];
 
-            for (int i = 0; i < 5; i++)
+            if (a1 != null)
             {
-                enemyIDs[i] = (i < datUnits.Count) ? (short)(((datUnit*)datUnits[i])->unitID) : (short)0;
+                int count = *(int*)((byte*)a1 + 0x08);
+                datUnit** units = (datUnit**)((byte*)a1 + 0x10);
+
+                for (int i = 0; i < 5 && i < count; i++)
+                {
+                    enemyIDs[i] = units[i] != null ? (short)units[i]->unitID : (short)0;
+                }
             }
 
             Memory memory = Memory.Instance;
@@ -2754,20 +2750,6 @@ namespace p5r.enhance.cbt.reloaded
             }
 
             return result;
-        }
-
-        public unsafe void RearrangeBattleOrder(Package_combat* a2)
-        {
-            LogDebugFunc("RearrangeBattleOrder called");
-
-            _hookRearrangeBattleOrder.OriginalFunction(a2);
-            
-            _packageCombat = a2;
-
-            if (a2 != null)
-            {
-                LogAllUnitsInCurrentPackage(a2);
-            }
         }
 
         public static readonly IntQueue ForcedJokerPortraits = new IntQueue("ForcedJokerPortraits");
@@ -3201,6 +3183,26 @@ namespace p5r.enhance.cbt.reloaded
             return (CurrentAIStruct*)addr;
         }
 
+
+        // The battle package of the script that is executing right now, or null outside battle scripts.
+        // Same path the existing battle flow functions use (BTL_CHK_ENCOUNTFLAG, BTL_CUTSCENE_LOAD):
+        // ScriptInterpreter::instance->scriptAI (+0x260) -> AI.ptrToPackage (+0x68).
+        public unsafe static Package_combat* GetPackageFromScriptContext()
+        {
+            if (CurrentAIBasePTR == 0) return null;
+
+            nint interpreter = *(nint*)CurrentAIBasePTR;
+            if (interpreter == 0) return null;
+
+            btlAI* scriptAI = *(btlAI**)(interpreter + 0x260);
+            if (scriptAI == null)
+            {
+                LogDebug("GetPackageFromScriptContext: no scriptAI, not called from a battle script");
+                return null;
+            }
+
+            return scriptAI->PtrToPackage;
+        }
 
         public unsafe static datUnit* GetDatUnitFromCurrentAI()
         {
