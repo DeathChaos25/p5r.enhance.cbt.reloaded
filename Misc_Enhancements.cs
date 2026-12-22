@@ -93,12 +93,6 @@ namespace p5r.enhance.cbt.reloaded
         public unsafe delegate bool checkHasEnemyDDSBossNameOld_Delegate(ushort a1);
         static private IHook<checkHasEnemyDDSBossNameOld_Delegate> _hookcheckHasEnemyDDSBossNameOld;
 
-        public unsafe delegate bool AreBattleUnitsDeadDelegate(Participate* a1);
-        static private IHook<AreBattleUnitsDeadDelegate> _hookAreBattleUnitsDead;
-
-        public delegate nint PlayerEscapeDelegate(nint a1, nint a2);
-        static private IHook<PlayerEscapeDelegate> _hookPlayerEscape;
-
         public delegate int GetJyokyoHelpMessageNoDelegate(nint a1, short skillID, nint a3, ushort a4);
         static private IHook<GetJyokyoHelpMessageNoDelegate> _hookGetJyokyoHelpMessageNo;
 
@@ -174,9 +168,6 @@ namespace p5r.enhance.cbt.reloaded
 
         private static nint EnemyAnalyzeIDsAddress = 0;
         private nint fontSelectStringAddr = 0;
-
-        // dead player takes a turn bugfix
-        static readonly ConcurrentDictionary<nint, byte> _skipFlagged = new();
 
         private static int CurrentJokerPortraitID_Forced = 0;
 
@@ -374,15 +365,7 @@ namespace p5r.enhance.cbt.reloaded
 
             if (_configuration._013_NoGameOverOnJokerDie)
             {
-                SigScan("4C 8B DC 48 83 EC 48 F6 41 ?? 04", "areBattleUnitsDead_Sig", address =>
-                {
-                    _hookAreBattleUnitsDead = _hooks.CreateHook<AreBattleUnitsDeadDelegate>(AreBattleUnitsDead, address).Activate();
-                });
-
-                SigScan("48 8B C4 48 89 50 ?? 55 53 56 48 8D A8 ?? ?? ?? ??", "PlayerEscape", address =>
-                {
-                    _hookPlayerEscape = _hooks.CreateHook<PlayerEscapeDelegate>(PlayerEscape, address).Activate();
-                });
+                JokerDeathFix.Install(_hooks!);
 
                 SigScan("48 89 5C 24 ?? 48 89 74 24 ?? 55 57 41 54 41 55 41 57 48 8D 6C 24 ?? 48 81 EC B0 00 00 00", "CheckFutabaUltimateSupportUse", address =>
                 {
@@ -2689,69 +2672,6 @@ namespace p5r.enhance.cbt.reloaded
             }
         }
 
-        public unsafe bool AreBattleUnitsDead(Participate* a1)
-        {
-            bool jokerDead = isDatUnitDead(1);
-            bool anyPartyAlive = !isDatUnitDead(_gameFunctions.GetPlayerIDFromPartySlot(1)) ||
-                                 !isDatUnitDead(_gameFunctions.GetPlayerIDFromPartySlot(2)) ||
-                                 !isDatUnitDead(_gameFunctions.GetPlayerIDFromPartySlot(3));
-
-            bool original = _hookAreBattleUnitsDead.OriginalFunction(a1);
-            bool result = original;
-            bool isEnemy = isCurrentParticipateFromEnemy(a1);
-
-            if (isEnemy)
-            {
-                if (GetNumberOfEnemyUnitsAlive(a1) == 0)
-                {
-                    if (jokerDead)
-                    {
-                        CheckJokerDeadAndRevive();
-                    }
-                    result = true;
-                }
-            }
-            else
-            {
-                if (jokerDead)
-                {
-                    if (anyPartyAlive)
-                    {
-                        result = false;
-                    }
-                    else
-                    {
-                        result = true;
-                    }
-                }
-            }
-
-            // Fix for "dead units still take a turn".
-            //
-            // Setting Bit27 or Bit28 of Participate.Field08 to 1 will cause the unit to be skipped in the turn order.
-            // We use Bit 28 rather than 27 because the engine uses Bit 27 in the formation code, which would cause 
-            // a visual bug where the dead unit was not considered part of the formation and their position could be
-            // used by a unit that was alive, causing an overlap of models
-            if (!isEnemy && a1 != null)
-            {
-                uint* field08 = (uint*)((byte*)a1 + 0x08);
-
-                if (original && !result)
-                {
-                    *field08 |= 0x10000000u;   // unit is dead, we return alive, this causes the bug and they gain a turn -> force-skip to prevent bug
-                    _skipFlagged[(nint)a1] = 0;
-                }
-                else if (!original && _skipFlagged.TryRemove((nint)a1, out _))
-                {
-                    // the game does not clear this bit when a unit is revived after we forcefully enabled it
-                    // so we need to clear it here to prevent the unit from being skipped in the turn order
-                    *field08 &= ~0x10000000u;
-                }
-            }
-
-            return result;
-        }
-
         public static readonly IntQueue ForcedJokerPortraits = new IntQueue("ForcedJokerPortraits");
 
         public unsafe void JokerPortraitSelect(JokerPortraitSelectStruct* a1)
@@ -3061,15 +2981,6 @@ namespace p5r.enhance.cbt.reloaded
             else return _hookCheckFutabaUltimateSupportUse.OriginalFunction(a1, a2, a3);
         }
 
-        public nint PlayerEscape(nint a1, nint a2)
-        {
-            LogDebugFunc("PlayerEscape called");
-
-            CheckJokerDeadAndRevive();
-
-            return _hookPlayerEscape.OriginalFunction(a1, a2);
-        }
-
         /*public bool DoesUnitHaveSkillOrAccessoryGear(datUnit* unit, ushort skillID)
         {
             bool result = _hookDoesUnitHaveSkillOrAccessoryGear.OriginalFunction(unit, skillID);
@@ -3093,19 +3004,6 @@ namespace p5r.enhance.cbt.reloaded
 
             if (unit->currentHP <= 0 || IsBitSet(unit->StatusAilments, 19) > 0) return true;
             else return false;
-        }
-
-        public void CheckJokerDeadAndRevive()
-        {
-            // clear these to prevent false positives on the next battle
-            _skipFlagged.Clear();
-
-            var Joker = _gameFunctions.getDatUnitFromPlayerID(1);
-            if (Joker->currentHP == 0)
-            {
-                Joker->currentHP = 1;
-                Joker->StatusAilments = ToggleBit(Joker->StatusAilments, 19, false); // Clear the "Dead" bit
-            }
         }
 
         static uint ByteswapUlong(uint value)
