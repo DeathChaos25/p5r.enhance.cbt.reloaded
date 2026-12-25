@@ -119,49 +119,50 @@ namespace p5r.enhance.cbt.reloaded
         [StructLayout(LayoutKind.Sequential)]
         public struct BuffMeta
         {
-            private ulong _bitfield1;
-            private ulong _bitfield2;
+            private unsafe fixed uint _bitfield[5];
 
-            public uint BuffDir_ACC => (uint)(_bitfield1 & 0xF);
-            public uint BuffDir_ATK => (uint)((_bitfield1 >> 4) & 0xF);
-            public uint BuffDir_EVA => (uint)((_bitfield1 >> 8) & 0xF);
-            public uint BuffDir_DEF => (uint)((_bitfield1 >> 12) & 0xF);
-            public uint BuffDir_Crit => (uint)((_bitfield1 >> 16) & 0xF);
-            public uint BuffDir_Crit2 => (uint)((_bitfield1 >> 20) & 0xF);
-            public uint BuffDir_Sucep => (uint)((_bitfield1 >> 24) & 0xF);
-            public uint BuffDir_AffFire => (uint)((_bitfield1 >> 28) & 0xF);
-            public uint BuffDir_AffIce => (uint)((_bitfield1 >> 32) & 0xF);
-            public uint BuffDir_AffWind => (uint)((_bitfield1 >> 36) & 0xF);
-            public uint BuffDir_AffElec => (uint)((_bitfield1 >> 40) & 0xF);
-            public uint BuffDir_AffNuke => (uint)((_bitfield1 >> 44) & 0xF);
-            public uint BuffDir_AffPsy => (uint)((_bitfield1 >> 48) & 0xF);
-            public uint BuffDir_ResistFire => (uint)((_bitfield1 >> 52) & 0xF);
-            public uint BuffDir_ResistIce => (uint)((_bitfield1 >> 56) & 0xF);
-            public uint BuffDir_ResistElec => (uint)((_bitfield1 >> 60) & 0xF);
-            public uint BuffDir_ResistWind => (uint)(_bitfield2 & 0xF);
-            public uint BuffDir_ResistNuke => (uint)((_bitfield2 >> 4) & 0xF);
-            public uint BuffDir_ResistPsy => (uint)((_bitfield2 >> 8) & 0xF);
-            public uint BuffDir_ => (uint)((_bitfield2 >> 12) & 0xF);
-            public uint BuffDur_ACC => (uint)((_bitfield2 >> 16) & 0xF);
-            public uint BuffDur_ATK => (uint)((_bitfield2 >> 20) & 0xF);
-            public uint BuffDur_EVA => (uint)((_bitfield2 >> 24) & 0xF);
-            public uint BuffDur_DEF => (uint)((_bitfield2 >> 28) & 0xF);
-            public uint BuffDur_Crit => (uint)((_bitfield2 >> 32) & 0xF);
-            public uint BuffDur_Crit2 => (uint)((_bitfield2 >> 36) & 0xF);
-            public uint BuffDur_Sucep => (uint)((_bitfield2 >> 40) & 0xF);
-            public uint BuffDur_AffFire => (uint)((_bitfield2 >> 44) & 0xF);
-            public uint BuffDur_AffIce => (uint)((_bitfield2 >> 48) & 0xF);
-            public uint BuffDur_AffWind => (uint)((_bitfield2 >> 52) & 0xF);
-            public uint BuffDur_AffElec => (uint)((_bitfield2 >> 56) & 0xF);
-            public uint BuffDur_AffNuke => (uint)((_bitfield2 >> 60) & 0xF);
-            public uint BuffDur_AffPsy => (uint)(_bitfield2 >> 64) & 0xF;
-            public uint BuffDur_ResistFire => (uint)((_bitfield2 >> 68) & 0xF);
-            public uint BuffDur_ResistIce => (uint)((_bitfield2 >> 72) & 0xF);
-            public uint BuffDur_ResistElec => (uint)((_bitfield2 >> 76) & 0xF);
-            public uint BuffDur_ResistWind => (uint)((_bitfield2 >> 80) & 0xF);
-            public uint BuffDur_ResistNuke => (uint)((_bitfield2 >> 84) & 0xF);
-            public uint BuffDur_ResistPsy => (uint)((_bitfield2 >> 88) & 0xF);
-            public uint BuffDur_ => (uint)((_bitfield2 >> 92) & 0xF);
+            private unsafe uint GetNibble(int index) => (_bitfield[index / 8] >> (index % 8 * 4)) & 0xF;
+
+            public uint BuffDir_ACC => GetNibble(0);
+            public uint BuffDir_ATK => GetNibble(1);
+            public uint BuffDir_EVA => GetNibble(2);
+            public uint BuffDir_DEF => GetNibble(3);
+            public uint BuffDir_Crit => GetNibble(4);
+            public uint BuffDir_Crit2 => GetNibble(5);
+            public uint BuffDir_Sucep => GetNibble(6);
+            public uint BuffDir_AffFire => GetNibble(7);
+            public uint BuffDir_AffIce => GetNibble(8);
+            public uint BuffDir_AffWind => GetNibble(9);
+            public uint BuffDir_AffElec => GetNibble(10);
+            public uint BuffDir_AffNuke => GetNibble(11);
+            public uint BuffDir_AffPsy => GetNibble(12);
+            public uint BuffDir_ResistFire => GetNibble(13);
+            public uint BuffDir_ResistIce => GetNibble(14);
+            public uint BuffDir_ResistElec => GetNibble(15);
+            public uint BuffDir_ResistWind => GetNibble(16);
+            public uint BuffDir_ResistNuke => GetNibble(17);
+            public uint BuffDir_ResistPsy => GetNibble(18);
+            public uint BuffDir_ => GetNibble(19);
+            public uint BuffDur_ACC => GetNibble(20);
+            public uint BuffDur_ATK => GetNibble(21);
+            public uint BuffDur_EVA => GetNibble(22);
+            public uint BuffDur_DEF => GetNibble(23);
+            public uint BuffDur_Crit => GetNibble(24);
+            public uint BuffDur_Crit2 => GetNibble(25);
+            public uint BuffDur_Sucep => GetNibble(26);
+            public uint BuffDur_AffFire => GetNibble(27);
+            public uint BuffDur_AffIce => GetNibble(28);
+            public uint BuffDur_AffWind => GetNibble(29);
+            public uint BuffDur_AffElec => GetNibble(30);
+            public uint BuffDur_AffNuke => GetNibble(31);
+            public uint BuffDur_AffPsy => GetNibble(32);
+            public uint BuffDur_ResistFire => GetNibble(33);
+            public uint BuffDur_ResistIce => GetNibble(34);
+            public uint BuffDur_ResistElec => GetNibble(35);
+            public uint BuffDur_ResistWind => GetNibble(36);
+            public uint BuffDur_ResistNuke => GetNibble(37);
+            public uint BuffDur_ResistPsy => GetNibble(38);
+            public uint BuffDur_ => GetNibble(39);
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -211,7 +212,8 @@ namespace p5r.enhance.cbt.reloaded
             public ushort Field290;
             public ushort TacticsState;
             public ushort numOfBullets;
-            public uint Field296;
+            public ushort Field296;
+            public ushort Field298;
             public ushort Field29A;
             public ushort HPGainNextLv;
             public ushort SPGainNextLv;
