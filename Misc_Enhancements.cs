@@ -75,12 +75,6 @@ namespace p5r.enhance.cbt.reloaded
         public unsafe delegate nint SetTitleBGM_Delegate(TitleScreenStruct* a1);
         static private IHook<SetTitleBGM_Delegate> _hookSetTitleBGM;
 
-        public unsafe delegate int UnitTurnStart_Delegate(StructD* a1, nint a2, nint a3, nint a4);
-        static private IHook<UnitTurnStart_Delegate> _hookUnitTurnStart;
-
-        public unsafe delegate void CombineColorBytes_Delegate(nint a1, SoundBank_Struct* a2, nint a3);
-        static private IHook<CombineColorBytes_Delegate> _hookCombineColorBytes;
-
         public unsafe delegate void CheckShaderExists_Delegate(nint a1);
         static private IHook<CheckShaderExists_Delegate> _hookCheckShaderExists;
 
@@ -135,7 +129,6 @@ namespace p5r.enhance.cbt.reloaded
         public static byte rndTitle = 0;
 
         private static nint TitleBGMAddr = 0;
-        private static nint PlayerOutlineColorAddr = 0;
 
         private static readonly int[] BTL_COUNTERS = new int[512];
 
@@ -286,29 +279,7 @@ namespace p5r.enhance.cbt.reloaded
             });
 
 
-            // v1.0.0 = 0x140ab0801
-            // v1.0.4 = 0x140a8b6bf
-            SigScan("C7 85 ?? ?? ?? ?? FF 00 00 FF 48 83 C2 18 4C 89 6C 24 ??", "red_combat_model_color_Sig", address =>
-            {
-                PlayerOutlineColorAddr = address;
-            });
-
-            // v1.0.0 = 0x140759dc0
-            SigScan("4C 8B DC 4D 89 43 ?? 49 89 53 ?? 55 41 55", "unit_turn_start_Sig", address =>
-            {
-                if (_configuration._030_enableCustomColors)
-                    _hookUnitTurnStart = _hooks.CreateHook<UnitTurnStart_Delegate>(UnitTurnStart, address).Activate();
-            });
-
-            // v1.0.0 = 0x14094be02
-            SigScan("E8 ?? ?? ?? ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 48 8B C8 48 8D 54 24 ?? E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B C8 48 8D 54 24 ?? E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B C8 B2 01 E8 ?? ?? ?? ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B CE", "combine_color_struct_Sig", address =>
-            {
-                if (_configuration._030_enableCustomColors)
-                {
-                    var funcAddress = GetGlobalAddress(address + 1);
-                    _hookCombineColorBytes = _hooks.CreateHook<CombineColorBytes_Delegate>(CombineColorBytes, (long)funcAddress).Activate();
-                }
-            });
+            TurnUIColors.Install(_hooks, _configuration, _gameFunctions);
 
             // v1.0.0 = 0x140205c3a
             SigScan("E8 ?? ?? ?? ?? 44 0F B6 65 ?? 45 84 E4", "check_shader_sig", address =>
@@ -328,6 +299,19 @@ namespace p5r.enhance.cbt.reloaded
 
                 memory.SafeWrite((nuint)address + 0x3A, Bytes);
             });
+
+            if (_configuration._021_allOutAttackPhysics)
+            {
+                // Sets the battle environment's physics toggle, only AllOutAttack calls it (off at the start, on at the end)
+                // v1.0.1 = 0x14006f8d0
+                // v1.0.4 = 0x14002f940
+                SigScan("88 91 3C 0C 00 00 C3", "SetBattleENVPhysics_Sig", address =>
+                {
+                    byte[] Bytes = { 0x08 }; // change mov to or, so it can no longer turn physics off
+
+                    memory.SafeWrite((nuint)address, Bytes);
+                });
+            }
 
             // v1.0.4 = 0x140b527c0
             SigScan("48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC 10 02 00 00", "checkHasEnemyDDSBossName", address =>
@@ -2358,61 +2342,6 @@ namespace p5r.enhance.cbt.reloaded
             return result;
         }
 
-        public static unsafe int UnitTurnStart(StructD* a1, nint a2, nint a3, nint a4)
-        {
-            LogDebugFunc("UnitTurnStart called");
-            
-            if (a1 == null || a1->nextPTR == null || a1->nextPTR->datUnitPtr == null) return _hookUnitTurnStart.OriginalFunction(a1, a2, a3, a4);
-
-            if (a1->nextPTR->datUnitPtr->unitType == 1)
-            {
-                uint targetColor = 0xFF0000FF;
-                switch (a1->nextPTR->datUnitPtr->unitID)
-                {
-                    case 1:
-                        targetColor = (uint)CombineBytes(_configuration._031_JokerColor_R, _configuration._031_JokerColor_G, _configuration._031_JokerColor_B);
-                        break;
-                    case 2:
-                        targetColor = (uint)CombineBytes(_configuration._032_SkullColor_R, _configuration._032_SkullColor_G, _configuration._032_SkullColor_B);
-                        break;
-                    case 3:
-                        targetColor = (uint)CombineBytes(_configuration._033_MonaColor_R, _configuration._033_MonaColor_G, _configuration._033_MonaColor_B);
-                        break;
-                    case 4:
-                        targetColor = (uint)CombineBytes(_configuration._034_PantherColor_R, _configuration._034_PantherColor_G, _configuration._034_PantherColor_B);
-                        break;
-                    case 5:
-                        targetColor = (uint)CombineBytes(_configuration._035_FoxColor_R, _configuration._035_FoxColor_G, _configuration._035_FoxColor_B);
-                        break;
-                    case 6:
-                        targetColor = (uint)CombineBytes(_configuration._036_QueenColor_R, _configuration._036_QueenColor_G, _configuration._036_QueenColor_B);
-                        break;
-                    case 7:
-                        targetColor = (uint)CombineBytes(_configuration._037_NoirColor_R, _configuration._037_NoirColor_G, _configuration._037_NoirColor_B);
-                        break;
-                    case 8:
-                        targetColor = (uint)CombineBytes(_configuration._031_JokerColor_R, _configuration._031_JokerColor_G, _configuration._031_JokerColor_B);
-                        break;
-                    case 9:
-                        if (_gameFunctions.BIT_CHK(0x40000110)) targetColor = (uint)CombineBytes(_configuration._039_CrowDarkColor_R, _configuration._039_CrowDarkColor_G, _configuration._039_CrowDarkColor_B);
-                        else targetColor = (uint)CombineBytes(_configuration._038_CrowPrinceColor_R, _configuration._038_CrowPrinceColor_G, _configuration._038_CrowPrinceColor_B);
-                        break;
-                    case 10:
-                        targetColor = (uint)CombineBytes(_configuration._040_VioletColor_R, _configuration._040_VioletColor_G, _configuration._040_VioletColor_B);
-                        break;
-
-                    default:
-                        targetColor = 0xFF0000FF;
-                        break;
-                }
-
-                var memory = Memory.Instance;
-                memory.SafeWrite((nuint)PlayerOutlineColorAddr + 6, GetBytesBigEndian(targetColor));
-            }
-
-            return _hookUnitTurnStart.OriginalFunction(a1, a2, a3, a4);
-        }
-
         public static unsafe void CheckShaderExists(nint a1)
         {
             if (a1 == 0)
@@ -2493,13 +2422,6 @@ namespace p5r.enhance.cbt.reloaded
                 }
             }
             return _hookcheckHasEnemyDDSBossNameOld.OriginalFunction(a1);
-        }
-
-        public static unsafe void CombineColorBytes(nint a1, SoundBank_Struct* a2, nint a3)
-        {
-            a2->Field000 = (int)ByteswapUlong((uint)CombineBytes(_configuration._031_JokerColor_R, _configuration._031_JokerColor_G, _configuration._031_JokerColor_B));
-
-            _hookCombineColorBytes.OriginalFunction(a1, a2, a3);
         }
 
         public static unsafe int GetJyokyoHelpMessageNo(nint a1, short skillID, nint a3, ushort a4)
@@ -3004,26 +2926,6 @@ namespace p5r.enhance.cbt.reloaded
 
             if (unit->currentHP <= 0 || IsBitSet(unit->StatusAilments, 19) > 0) return true;
             else return false;
-        }
-
-        static uint ByteswapUlong(uint value)
-        {
-            return ((value & 0x000000FF) << 24) |
-                   ((value & 0x0000FF00) << 8) |
-                   ((value & 0x00FF0000) >> 8) |
-                   ((value & 0xFF000000) >> 24);
-        }
-
-        public static byte[] GetBytesBigEndian(uint value)
-        {
-            byte[] bytes = BitConverter.GetBytes(value);
-            Array.Reverse(bytes);
-            return bytes;
-        }
-
-        static int CombineBytes(byte R, byte G, byte B)
-        {
-            return (R << 24) | (G << 16) | (B << 8) | 255;
         }
 
         static int ToggleBit(int flags, int n, bool setBit)

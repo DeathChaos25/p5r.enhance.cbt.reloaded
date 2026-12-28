@@ -69,6 +69,12 @@ namespace p5r.enhance.cbt.reloaded.Configuration
         [Category("Toggles")]
         public bool _018_shaderWorkaround { get; set; } = true;
 
+        [DisplayName("Physics During All-Out Attacks")]
+        [Description("Keeps model physics (hair, clothes, etc) enabled during All-Out Attacks.\nThe game normally turns them off until the attack ends.")]
+        [DefaultValue(true)]
+        [Category("Toggles")]
+        public bool _021_allOutAttackPhysics { get; set; } = true;
+
         [DisplayName("New Extra Outfits")]
         [Description("Adds new Outfits via Costume Framework.\nThis option does not contain the new costumes for Joker.")]
         [DefaultValue(true)]
@@ -303,6 +309,13 @@ namespace p5r.enhance.cbt.reloaded.Configuration
         [Display(Order = 103)]
         [Category("Combat Model Color: Violet")]
         public byte _040_VioletColor_B { get; set; } = (byte)0x5D;
+
+        [DisplayName("Custom Turn UI Colors")]
+        [Description("Changes the red UI around a character on their turn (command menu, gun mode) to that character's color.\n(Note: This will only work if the Custom Combat Model Outline Colors setting is enabled!)")]
+        [DefaultValue(true)]
+        [Display(Order = 104)]
+        [Category("Enhancements")]
+        public bool _041_enableTurnUIColors { get; set; } = true;
 
         [DisplayName("Joker Voice pack")]
         [Description("Include Joker's combat voicepack to be used with the new Joker Voices toggle.\n\nNOTE: Only English voice language files are included!")]
